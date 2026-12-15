@@ -1,7 +1,7 @@
 """CouchDB client for fetching vibration sensor data.
 
 Uses a dedicated database (VIBRATION_DBNAME, default 'vibration') to keep
-vibration data isolated from the IoT chiller database.  Connection
+vibration data isolated from the IoT asset database.  Connection
 credentials are shared: COUCHDB_URL, COUCHDB_USERNAME, COUCHDB_PASSWORD.
 """
 
@@ -47,6 +47,12 @@ def _get_db() -> Optional[couchdb3.Database]:
         return None
 
 
+def database_available() -> bool:
+    """True when the vibration database exists and CouchDB is reachable."""
+    db = _get_db()
+    return db is not None and db.check()
+
+
 def fetch_vibration_timeseries(
     asset_id: str,
     sensor_name: str,
@@ -72,7 +78,7 @@ def fetch_vibration_timeseries(
         (signal_array, estimated_sample_rate) or None on error.
     """
     db = _get_db()
-    if not db:
+    if db is None:
         return None
 
     try:
@@ -131,7 +137,7 @@ def fetch_vibration_timeseries(
 def list_sensor_fields(asset_id: str) -> list[str]:
     """Return the sensor field names available for an asset in CouchDB."""
     db = _get_db()
-    if not db:
+    if db is None:
         return []
     try:
         res = db.find({"asset_id": asset_id}, limit=1)

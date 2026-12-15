@@ -3,32 +3,38 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/agent", "src/llm", "src/observability", "src/servers"]
+packages = ["src/agent", "src/evaluation", "src/llm", "src/observability", "src/servers", "src/mcphub"]
 
 [project]
 name = "assetopsbench-mcp"
 version = "0.1.0"
-description = "Add your description here"
+description = "MCP tool servers and AI agent runners for industrial asset operations benchmarking"
 readme = "INSTRUCTIONS.md"
 requires-python = ">=3.12"
 dependencies = [
     "couchdb3>=2.0.2",
-    "fastmcp>=2.14.5",
-    "mcp[cli]>=1.26.0",
+    "fastmcp>=3.2.0",
+    "mcp[cli]>=1.26.0,<2",
     "pendulum>=3.2.0",
     "pydantic>=2.12.5",
     "requests>=2.32.5",
     "numpy>=1.24",
     "pandas>=2.0",
     "pyyaml>=6.0",
-    "litellm==1.81.13",
+    "litellm==1.94.0",
+    "openai>=1.40.0",
     "claude-agent-sdk>=0.0.14",
     "openai-agents>=0.0.7",
     "deepagents>=0.5.3",
     "langchain-mcp-adapters>=0.2.2",
     "langchain-openai>=1.1.0",
+    "stirrup[docker,litellm,mcp]>=0.2.0",
     "python-dotenv>=1.0",
     "scipy>=1.10.0",
+    "sktime>=1.0.1",        # hard requirement of run_recipe / the model catalog
+    "statsmodels>=0.14",     # ThetaForecaster / AutoETS / ExponentialSmoothing + 8 extractors
+    "PyWavelets>=1.4",       # get_Haar_Wavelet
+    "granite-tsfm>=0.3.5",
 ]
 
 [project.scripts]
@@ -42,18 +48,22 @@ wo-mcp-server = "servers.wo.main:main"
 vibration-mcp-server = "servers.vibration.main:main"
 openai-agent = "agent.openai_agent.cli:main"
 deep-agent = "agent.deep_agent.cli:main"
-
+stirrup-agent = "agent.stirrup_agent.cli:main"
+opencode-agent = "agent.opencode_agent.cli:main"
+evaluate = "evaluation.cli:main"
+direct-llm-agent = "agent.direct_llm_agent.cli:main"
 
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
-    "anyio>=4.9.0",
+    "anyio>=4.14.2",
     "pytest-anyio>=0.0.0",
     "opentelemetry-api>=1.27.0",
     "opentelemetry-sdk>=1.27.0",
+    "ipykernel>=7.3.0",
+    "jupyterlab>=4.6.1",
 ]
 # Optional heavy ML deps for the TSFM server.
-# tsfm_public must be installed separately: pip install git+https://github.com/ibm-granite/granite-tsfm
 tsfm = [
     "torch>=2.0",
     "transformers>=4.40",
@@ -69,11 +79,16 @@ otel = [
 
 [tool.uv]
 package = true
+# Floors for indirect dependencies with critical CVEs (see #580).
+constraint-dependencies = [
+    "authlib>=1.6.9",  # CVE-2026-27962
+    "pyjwt>=2.14.0",   # CVE-2026-102268
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 norecursedirs = ["src/tmp"]
+anyio_mode = "auto"
 filterwarnings = [
     "ignore:Core Pydantic V1 functionality:UserWarning",
 ]
-

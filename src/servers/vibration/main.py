@@ -19,7 +19,13 @@ from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel
 
-from .couchdb_client import fetch_vibration_timeseries, list_sensor_fields
+from servers.db_errors import DATA_UNAVAILABLE
+
+from .couchdb_client import (
+    database_available,
+    fetch_vibration_timeseries,
+    list_sensor_fields,
+)
 from .data_store import store
 from .dsp.bearing_freqs import (
     COMMON_BEARINGS,
@@ -43,7 +49,10 @@ _log_level = getattr(
 logging.basicConfig(level=_log_level)
 logger = logging.getLogger("vibration-mcp-server")
 
-mcp = FastMCP("vibration", instructions="Vibration signal analysis: FFT, envelope spectrum, bearing fault detection, and ISO 10816 severity assessment.")
+mcp = FastMCP(
+    "vibration",
+    instructions="Vibration signal analysis: FFT, envelope spectrum, bearing fault detection, and ISO 10816 severity assessment.",
+)
 
 
 # ---------------------------------------------------------------------------
@@ -53,6 +62,14 @@ mcp = FastMCP("vibration", instructions="Vibration signal analysis: FFT, envelop
 
 class ErrorResult(BaseModel):
     error: str
+
+
+def _missing_db_error() -> Optional[ErrorResult]:
+    """Return an error when the database itself is absent or unreachable, so a
+    missing database is not reported as missing asset/sensor data."""
+    if database_available():
+        return None
+    return ErrorResult(error=DATA_UNAVAILABLE)
 
 
 # ---------------------------------------------------------------------------
@@ -152,7 +169,7 @@ def get_vibration_data(
     """
     result = fetch_vibration_timeseries(asset_id, sensor_name, start, final)
     if result is None:
-        return ErrorResult(
+        return _missing_db_error() or ErrorResult(
             error=f"No vibration data found for asset '{asset_id}', "
             f"sensor '{sensor_name}' in time range starting {start}."
         )
@@ -187,7 +204,7 @@ def list_vibration_sensors(
     """
     sensors = list_sensor_fields(asset_id)
     if not sensors:
-        return ErrorResult(
+        return _missing_db_error() or ErrorResult(
             error=f"No sensors found for asset '{asset_id}' at site '{site_name}'."
         )
     return {
