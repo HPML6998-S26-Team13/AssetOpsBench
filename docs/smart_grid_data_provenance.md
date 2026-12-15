@@ -15,7 +15,9 @@ uses the qualified name. The existing general-purpose servers stay separate.
 | Work orders | `sg-wo-mcp-server` | `list_fault_records`, `get_fault_record`, `create_work_order`, `list_work_orders`, `update_work_order`, `estimate_downtime` |
 
 Use MCP `tools/list` for input schemas. Sensor windows include both bounds
-and interpret timestamps without an offset as UTC. Work orders live in the
+and interpret timestamps without an offset as UTC. A date alone denotes
+midnight at the start of that day. Use a full timestamp for an end bound
+later in the day. Work orders live in the
 server process and disappear when the session ends.
 
 ## Generate the public fixture
@@ -60,6 +62,9 @@ The [five negative controls](../src/scenarios/local/smart_grid_negative_checks.j
 are SG-NEG-001 through SG-NEG-005. Keep them out of evaluation. The tests
 check the exact IDs, tool names, and domain tags and require all five
 invalid cases to fail the same contract that the canonical cases pass.
+
+SGT-033 takes its 95 °C operating limit from the source project's
+[over-temperature example](https://github.com/HPML6998-S26-Team13/hpml-assetopsbench-smart-grid-mcp/blob/7592694f4cc12c210d62c339bb60e7e5f6209f77/docs/knowledge/scenario_generation_support.json#L264-L266).
 
 For SGT-001, look up transformer T-011 and compare each sensor's latest
 timestamp and value against the generated rows. Request up to 1,000 rows

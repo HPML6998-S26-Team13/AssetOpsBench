@@ -15,6 +15,7 @@ import pandas as pd
 from mcp.server.fastmcp import FastMCP
 
 from servers.smart_grid.base import (
+    json_safe_record,
     load_asset_metadata,
     load_sensor_readings,
     sensor_window,
@@ -58,11 +59,13 @@ def list_assets(health_status: int | None = None) -> list[dict]:
         List of dicts, each with keys:
           transformer_id, name, location, health_status, rul_days, in_service
     """
+    if health_status is not None and type(health_status) is not int:
+        return [{"error": "health_status must be an integer."}]
     df = _get_metadata()
     if health_status is not None:
         df = df[df["health_status"] == health_status]
 
-    return df[
+    records = df[
         [
             "transformer_id",
             "name",
@@ -72,6 +75,7 @@ def list_assets(health_status: int | None = None) -> list[dict]:
             "in_service",
         ]
     ].to_dict(orient="records")
+    return [json_safe_record(row) for row in records]
 
 
 @mcp.tool()
@@ -91,7 +95,7 @@ def get_asset_metadata(transformer_id: str) -> dict:
     row = df[df["transformer_id"] == transformer_id]
     if row.empty:
         return {"error": f"Transformer '{transformer_id}' not found."}
-    return row.iloc[0].to_dict()
+    return json_safe_record(row.iloc[0].to_dict())
 
 
 @mcp.tool()
@@ -139,9 +143,11 @@ def get_sensor_readings(
 
     Returns:
         List of dicts with keys: timestamp, value, unit.
-        Sorted ascending by timestamp.
+        Sorted oldest first. Request 1000 rows for the full 720-hour fixture.
         Returns an error list if the transformer or sensor is not found.
     """
+    if type(limit) is not int or limit < 0:
+        return [{"error": "limit must be a non-negative integer."}]
     df = _get_readings()
     subset = df[
         (df["transformer_id"] == transformer_id) & (df["sensor_id"] == sensor_id)
@@ -163,11 +169,12 @@ def get_sensor_readings(
     timestamps = subset["timestamp"].map(
         lambda ts: None if pd.isna(ts) else ts.isoformat()
     )
-    return (
+    records = (
         subset[["timestamp", "value", "unit"]]
         .assign(timestamp=timestamps, unit=subset["unit"].fillna(""))
         .to_dict(orient="records")
     )
+    return [json_safe_record(row) for row in records]
 
 
 # ---------------------------------------------------------------------------

@@ -21,7 +21,7 @@ from servers.smart_grid.tsfm import main as tsfm
 from servers.smart_grid.wo import main as wo
 
 _ASSET_METADATA_CSV = """transformer_id,name,manufacturer,location,voltage_class,rating_kva,install_date,age_years,health_status,fdd_category,rul_days,in_service
-T-001,Unit 1,Acme,Site A,138kV,50000,2018-03-15,8,healthy,normal,2400,True
+T-001,Unit 1,,,138kV,50000,2018-03-15,8,healthy,normal,2400,True
 T-002,Unit 2,Acme,Site B,138kV,50000,2017-06-01,9,degraded,attention,1200,True"""
 
 _SENSOR_READINGS_CSV = """transformer_id,timestamp,sensor_id,value,unit,source
@@ -61,6 +61,7 @@ def sg_data_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(fmsr, "_dga_records", None)
     monkeypatch.setattr(tsfm, "_rul", None)
     monkeypatch.setattr(tsfm, "_readings", None)
+    monkeypatch.setattr(wo, "_work_orders", {})
     monkeypatch.setattr(wo, "_fault_records", None)
     monkeypatch.setattr(wo, "_asset_metadata", None)
     return tmp_path
@@ -105,6 +106,14 @@ def sg_data_dir(tmp_path, monkeypatch):
         ),
         ("wo.list_fault_records", lambda: wo.list_fault_records(limit=5)),
         ("wo.get_fault_record", lambda: wo.get_fault_record("F001")),
+        ("wo.list_work_orders", lambda: wo.list_work_orders()),
+        ("wo.estimate_downtime", lambda: wo.estimate_downtime("T-001", "high")),
+        (
+            "wo.update_work_order",
+            lambda: wo.update_work_order(
+                wo.create_work_order("T-001", "test")["work_order_id"], status="closed"
+            ),
+        ),
         (
             "wo.create_work_order",
             lambda: wo.create_work_order("T-001", "test issue"),
@@ -137,3 +146,40 @@ def test_anomaly_parameters_rejected_before_rolling(sg_data_dir):
     args = ("T-001", "winding_temp_c")
     assert "error" in tsfm.detect_anomalies(*args, window_size=-1)
     assert "error" in tsfm.detect_anomalies(*args, z_threshold=float("nan"))
+
+
+def test_rejected_update_leaves_order_unchanged(sg_data_dir):
+    order = wo.create_work_order("T-001", "check")
+    before = json.dumps(order, sort_keys=True)
+    result = wo.update_work_order(
+        order["work_order_id"], status="closed", priority="bogus", note="ignored"
+    )
+    assert "error" in result
+    assert json.dumps(wo.list_work_orders()[0], sort_keys=True) == before
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-1e400"])
+def test_invalid_gas_error_is_strict_json(value):
+    result = fmsr.analyze_dga(value, 1, 2, 3, 4)
+    assert "error" in result
+    json.dumps(result, allow_nan=False)
+
+
+def test_negative_mean_does_not_hide_rising_trend(sg_data_dir):
+    readings = tsfm._get_readings()
+    readings.loc[readings["sensor_id"] == "winding_temp_c", "value"] = [-6, -5, -4]
+    assert tsfm.trend_analysis("T-001", "winding_temp_c")["direction"] == "increasing"
+
+
+@pytest.mark.parametrize("value", [-1, "1"])
+def test_invalid_limits_rejected_before_slicing(sg_data_dir, value):
+    assert "error" in iot.get_sensor_readings("T-001", "winding_temp_c", limit=value)[0]
+    assert "error" in wo.list_fault_records(limit=value)[0]
+
+
+@pytest.mark.parametrize("hours", [-1, float("nan"), float("inf")])
+def test_invalid_downtime_cannot_create_order(sg_data_dir, hours):
+    assert "error" in wo.create_work_order(
+        "T-001", "test", estimated_downtime_hours=hours
+    )
+    assert not wo.list_work_orders()
