@@ -50,8 +50,13 @@ reproduce measurements from other datasets.
 
 ## Check the corpus and a grounded example
 
-The [36 canonical scenarios](../src/scenarios/local/smart_grid.json)
-are AOB-FMSR-001 and SGT-001 through SGT-035. The [five negative controls](../src/scenarios/local/smart_grid_negative_checks.json)
+The [61 canonical scenarios](../src/scenarios/local/smart_grid.json)
+are AOB-FMSR-001 and SGT-001 through SGT-060. SGT-036 through SGT-050
+extend domain coverage. SGT-051 through SGT-060 target specific capabilities.
+The optional `benchmark_design` field explains the intended distinction.
+The `ground_truth.must_NOT_include` list flags claims to exclude from an answer.
+
+The [five negative controls](../src/scenarios/local/smart_grid_negative_checks.json)
 are SG-NEG-001 through SG-NEG-005. Keep them out of evaluation. The tests
 check the exact IDs, tool names, and domain tags and require all five
 invalid cases to fail the same contract that the canonical cases pass.
