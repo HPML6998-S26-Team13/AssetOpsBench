@@ -22,6 +22,7 @@ in-memory dict (agent-created work orders, session-scoped).
 
 from __future__ import annotations
 
+import math
 import uuid
 from datetime import UTC, datetime
 
@@ -106,6 +107,8 @@ def list_fault_records(
     Returns:
         List of fault record dicts.
     """
+    if type(limit) is not int or limit < 0:
+        return [{"error": "limit must be a non-negative integer."}]
     df = _get_fault_records()
 
     if transformer_id:
@@ -185,6 +188,16 @@ def create_work_order(
     if estimated_downtime_hours is None:
         est = _DOWNTIME_ESTIMATES.get(priority, _DOWNTIME_ESTIMATES["medium"])
         estimated_downtime_hours = est["typical"]
+    elif (
+        isinstance(estimated_downtime_hours, bool)
+        or not isinstance(estimated_downtime_hours, (int, float))
+        or estimated_downtime_hours < 0
+        or (
+            isinstance(estimated_downtime_hours, float)
+            and not math.isfinite(estimated_downtime_hours)
+        )
+    ):
+        return {"error": "estimated_downtime_hours must be finite and non-negative."}
 
     wo_id = f"WO-{uuid.uuid4().hex[:8].upper()}"
     wo = {
@@ -262,20 +275,20 @@ def update_work_order(
     status = _normalize_status(status)
     priority = _normalize_priority(priority)
 
-    if status is not None:
-        if status not in _VALID_STATUSES:
-            return {
-                "error": f"Invalid status '{status}'. "
-                f"Must be one of: {sorted(_VALID_STATUSES)}"
-            }
-        wo["status"] = status
+    if status is not None and status not in _VALID_STATUSES:
+        return {
+            "error": f"Invalid status '{status}'. "
+            f"Must be one of: {sorted(_VALID_STATUSES)}"
+        }
+    if priority is not None and priority not in _VALID_PRIORITIES:
+        return {
+            "error": f"Invalid priority '{priority}'. "
+            f"Must be one of: {sorted(_VALID_PRIORITIES)}"
+        }
 
+    if status is not None:
+        wo["status"] = status
     if priority is not None:
-        if priority not in _VALID_PRIORITIES:
-            return {
-                "error": f"Invalid priority '{priority}'. "
-                f"Must be one of: {sorted(_VALID_PRIORITIES)}"
-            }
         wo["priority"] = priority
 
     if assigned_technician is not None:
@@ -314,6 +327,7 @@ def estimate_downtime(
         estimated_min_hours, estimated_max_hours, estimated_typical_hours,
         source.
     """
+    severity = _normalize_priority(severity)
     if severity not in _VALID_PRIORITIES:
         return {
             "error": f"Invalid severity '{severity}'. "

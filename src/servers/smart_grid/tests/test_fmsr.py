@@ -18,7 +18,7 @@ import json as _json
 from servers.smart_grid.fmsr import main as fmsr
 from servers.smart_grid.fmsr.main import analyze_dga
 
-# Synthetic ratios 0.2, 3 and 2 exercise the upper bound of D2.
+# Synthetic ratios 0.2, 3 and 2 place R2 above the D2 range, yielding D1.
 _D1_GASES = {"h2": 50.0, "ch4": 10.0, "c2h2": 60.0, "c2h4": 20.0, "c2h6": 10.0}
 
 
