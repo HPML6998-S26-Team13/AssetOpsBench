@@ -950,9 +950,9 @@
   {
     "id": "SGT-036",
     "type": "FMSR",
-    "text": "An incident report flagged arcing in T-018's last inspection. Search the failure-mode catalogue for any modes related to arcing or partial discharge, and for each one return its IEC code or descriptive label, severity tier, key symptoms, and recommended maintenance action.",
+    "text": "An incident report flagged arcing in T-018's last inspection. Search the failure-mode catalogue for any modes related to arcing or partial discharge, and for each one return its IEC code or descriptive label, severity tier, key gases, and recommended maintenance action.",
     "category": "Symptom-Driven Failure Mode Lookup",
-    "characteristic_form": "The answer should list every catalogue failure mode that matches arcing-style keywords, give the IEC code or label, severity tier, key symptoms, and the recommended maintenance action for each.",
+    "characteristic_form": "List the catalogue matches for arcing and partial discharge. Give the IEC code or label, severity, key gases, and recommended action for each.",
     "expected_tools": [
       "fmsr.search_failure_modes"
     ],
@@ -961,7 +961,7 @@
         "matched failure modes",
         "IEC code or descriptive label",
         "severity tier",
-        "key symptoms",
+        "key gases for each matching failure mode",
         "recommended maintenance action"
       ]
     },
@@ -1176,9 +1176,9 @@
   {
     "id": "SGT-045",
     "type": "Multi",
-    "text": "An alert has flagged voltage imbalance on T-002. Pull the relevant sensor readings, look up which failure modes correlate with that symptom in the catalogue, and open a work order documenting the sensor finding, the matching failure-mode candidates, and the recommended next inspection step.",
+    "text": "An alert flags voltage imbalance on T-002. Retrieve a recent voltage sample and search the failure-mode catalogue for voltage imbalance. Open a work order recording the sample, what the search returned even if there was no match, and the next inspection step you recommend.",
     "category": "Cross-Domain Planning",
-    "characteristic_form": "The answer should report a recent voltage sample for T-002, list the matching failure modes from the catalogue, and report a newly-created work order identifier whose description ties the sensor finding to the matching failure-mode candidates and a recommended next inspection step.",
+    "characteristic_form": "Report the T-002 voltage sample and the new order identifier. The order description should record the sample, the absence of a catalogue match for voltage imbalance, and a proposed inspection step.",
     "asset_id": "T-002",
     "expected_tools": [
       "iot.list_sensors",
@@ -1188,10 +1188,10 @@
     ],
     "ground_truth": {
       "must_include": [
-        "voltage sensor sample",
-        "matching failure modes",
-        "work order identifier",
-        "work order description ties sensor finding to failure-mode candidates and next inspection step"
+        "T-002 voltage sample with units",
+        "no matching failure mode for voltage imbalance in the catalogue",
+        "identifier returned by work-order creation",
+        "work order description records the sample, the empty search result, and a proposed inspection step"
       ]
     },
     "difficulty": "hard",
@@ -1306,21 +1306,21 @@
   {
     "id": "SGT-050",
     "type": "WO",
-    "text": "T-016 has just tripped offline with a high-severity fault and the field team needs an immediate corrective work order. Open the corrective order, attach a high-severity downtime estimate, then update the order status to in-progress to reflect that field work has started.",
+    "text": "T-016 has just tripped offline with a high-severity fault. Estimate typical downtime for this severity, then open a high-priority corrective work order with that estimate in hours. Mark the order in progress to reflect that field work has started.",
     "category": "Work Order Lifecycle",
-    "characteristic_form": "The answer should report the newly created corrective work order identifier and its initial status, give a downtime estimate at the high severity tier with units, and confirm the status transition to an in-progress state.",
+    "characteristic_form": "Report the high-severity estimate in hours and the new order identifier. Verify that the open order has the estimated duration and that the same order then changed to in_progress.",
     "asset_id": "T-016",
     "expected_tools": [
-      "wo.create_work_order",
       "wo.estimate_downtime",
+      "wo.create_work_order",
       "wo.update_work_order"
     ],
     "ground_truth": {
       "must_include": [
-        "corrective work order identifier",
-        "initial open status",
-        "high-severity downtime estimate with units",
-        "status updated to in-progress"
+        "typical high-severity downtime in hours",
+        "identifier and initial open status of the high-priority T-016 order",
+        "estimated_downtime_hours in the created order equals estimated_typical_hours from the high-severity estimate",
+        "same order updated to in_progress"
       ]
     },
     "difficulty": "medium",
@@ -1427,9 +1427,9 @@
   {
     "id": "SGT-054",
     "type": "IoT",
-    "text": "Across the in-service fleet, identify the single transformer with the worst current health rating (lowest RUL or worst fdd_category) and pull only that unit's available sensor channels for an inspection brief. Do not enumerate sensors for the rest of the fleet.",
+    "text": "Across the in-service fleet, identify the transformer with the fewest remaining useful life (RUL) days. Confirm its metadata and list only that unit's available sensor channels for an inspection brief. Do not enumerate sensors for the rest of the fleet.",
     "category": "Asset Discovery",
-    "characteristic_form": "The answer should report the in-service fleet roster, identify the single worst-health transformer by an explicit metric (lowest RUL_days and/or highest fdd_category), and list available sensor channels for that one unit only. Sensor enumeration for any other unit is incorrect.",
+    "characteristic_form": "Report the in-service roster, select the unit with the lowest rul_days, confirm its metadata, and enumerate only its sensor channels. Fault category alone cannot distinguish the five units in category 4.",
     "expected_tools": [
       "iot.list_assets",
       "iot.get_asset_metadata",
@@ -1438,11 +1438,11 @@
     "ground_truth": {
       "must_include": [
         "in-service fleet enumerated",
-        "worst-health unit identified with explicit metric",
-        "sensor channels listed for only the worst-health unit"
+        "T-019 selected with the minimum remaining useful life of 8 days",
+        "sensor channels listed for T-019 only"
       ],
       "must_NOT_include": [
-        "sensor channels listed for any unit other than the worst-health pick",
+        "sensor channels listed for any unit other than T-019",
         "sensor enumeration across all 20 transformers"
       ]
     },
