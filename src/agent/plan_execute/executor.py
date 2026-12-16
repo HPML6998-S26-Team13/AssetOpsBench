@@ -24,6 +24,10 @@ _REPO_ROOT = Path(__file__).parent.parent.parent.parent
 
 _PLACEHOLDER_RE = re.compile(r"\{step_(\d+)\}")
 
+# Matches a ```-fenced block whether the language tag and content share a
+# line with the fence markers or sit on lines of their own.
+_FENCE_RE = re.compile(r"^```[a-zA-Z0-9_+-]*\r?\n?(.*?)\r?\n?```$", re.DOTALL)
+
 _ARG_RESOLUTION_PROMPT = """\
 Generate the JSON arguments for the tool call below.
 
@@ -112,7 +116,9 @@ class Executor:
             )
             schema = tool_schemas.get(step.server, {}).get(step.tool, "")
             step_started = time.perf_counter()
-            result = await self.execute_step(step, context, question, tool_schema=schema)
+            result = await self.execute_step(
+                step, context, question, tool_schema=schema
+            )
             result.duration_ms = (time.perf_counter() - step_started) * 1000
             if result.success:
                 _log.info("Step %d OK.", step.step_number)
@@ -202,8 +208,7 @@ async def _resolve_args_with_llm(
         f"Step {n}: {r.response}" for n, r in sorted(context.items())
     )
     prompt = (
-        _ARG_RESOLUTION_PROMPT
-        .replace("{question}", question)
+        _ARG_RESOLUTION_PROMPT.replace("{question}", question)
         .replace("{task}", task)
         .replace("{tool}", tool)
         .replace("{tool_schema}", tool_schema or "(unknown)")
@@ -214,7 +219,8 @@ async def _resolve_args_with_llm(
     if resolved is None:
         _log.warning(
             "Tool '%s': arg resolution returned no parseable JSON (response: %r…)",
-            tool, raw[:120],
+            tool,
+            raw[:120],
         )
         return {}
     return resolved
@@ -228,9 +234,9 @@ def _parse_json(raw: str) -> dict | None:
     """
     text = raw.strip()
     if text.startswith("```"):
-        lines = text.splitlines()
-        inner = lines[1:-1] if lines[-1].strip() == "```" else lines[1:]
-        text = "\n".join(inner).lstrip("json").strip()
+        match = _FENCE_RE.match(text)
+        if match:
+            text = match.group(1).strip()
     try:
         result = json.loads(text)
         if isinstance(result, dict):

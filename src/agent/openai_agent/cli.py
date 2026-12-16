@@ -28,6 +28,8 @@ model-id format:
 environment variables:
   LITELLM_API_KEY       LiteLLM API key    (required)
   LITELLM_BASE_URL      LiteLLM base URL   (required)
+  TOKENROUTER_API_KEY   TokenRouter API key  (for tokenrouter/* models)
+  TOKENROUTER_BASE_URL  TokenRouter base URL (e.g. https://api.tokenrouter.com/v1)
 
 examples:
   openai-agent "What assets are at site MAIN?"
@@ -52,7 +54,9 @@ async def _run(args: argparse.Namespace) -> None:
 
     runner = OpenAIAgentRunner(model=args.model_id, max_turns=args.max_turns)
     result = await runner.run(args.question)
-    print_result(result, show_trajectory=args.show_trajectory, output_json=args.output_json)
+    print_result(
+        result, show_trajectory=args.show_trajectory, output_json=args.output_json
+    )
 
 
 def main() -> None:
